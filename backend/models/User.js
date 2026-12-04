@@ -60,6 +60,40 @@ const userSchema = new mongoose.Schema(
       linkedin: { type: String, trim: true, default: '' },
       x: { type: String, trim: true, default: '' },
     },
+    isEmailVerified: {
+      type: Boolean,
+      default: false,
+    },
+    emailVerificationOtp: {
+      type: String,
+      default: '',
+      select: false,
+    },
+    emailVerificationOtpExpires: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+    emailVerificationOtpAttempts: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
+    resetPasswordOtp: {
+      type: String,
+      default: '',
+      select: false,
+    },
+    resetPasswordOtpExpires: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+    resetPasswordOtpAttempts: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
     createdAt: {
       type: Date,
       default: Date.now,

@@ -19,6 +19,7 @@ api.interceptors.response.use(
     const customError = new Error(message);
     customError.status = error?.response?.status;
     customError.code = error?.response?.data?.code;
+    customError.data = error?.response?.data;
     return Promise.reject(customError);
   }
 );

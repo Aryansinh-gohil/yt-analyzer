@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import PlaylistHistory from '../models/PlaylistHistory.js';
@@ -5,6 +6,57 @@ import VideoProgress from '../models/VideoProgress.js';
 import { env } from '../config/env.js';
 import { AppError } from '../services/youtubeService.js';
 import { uploadImageToCloudinary } from '../services/cloudinaryService.js';
+import {
+  sendPasswordResetOtpEmail,
+  sendVerificationOtpEmail,
+} from '../services/emailService.js';
+
+const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const MAX_OTP_ATTEMPTS = 5;
+
+function generateSixDigitOtp() {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
+function hashOtp(otp) {
+  return crypto.createHash('sha256').update(String(otp).trim()).digest('hex');
+}
+
+function isOtpHashMatch(candidateOtp, storedHash) {
+  if (!candidateOtp || !storedHash) return false;
+  const candidateBuf = Buffer.from(hashOtp(candidateOtp), 'hex');
+  const storedBuf = Buffer.from(storedHash, 'hex');
+  if (candidateBuf.length !== storedBuf.length) return false;
+  return crypto.timingSafeEqual(candidateBuf, storedBuf);
+}
+
+async function assignAndSendVerificationOtp(user) {
+  const otp = generateSixDigitOtp();
+  user.emailVerificationOtp = hashOtp(otp);
+  user.emailVerificationOtpExpires = new Date(Date.now() + OTP_TTL_MS);
+  user.emailVerificationOtpAttempts = 0;
+  await user.save();
+
+  return sendVerificationOtpEmail({
+    to: user.email,
+    name: user.name,
+    otp,
+  });
+}
+
+async function assignAndSendResetOtp(user) {
+  const otp = generateSixDigitOtp();
+  user.resetPasswordOtp = hashOtp(otp);
+  user.resetPasswordOtpExpires = new Date(Date.now() + OTP_TTL_MS);
+  user.resetPasswordOtpAttempts = 0;
+  await user.save();
+
+  return sendPasswordResetOtpEmail({
+    to: user.email,
+    name: user.name,
+    otp,
+  });
+}
 
 function signToken(userId, expiresIn) {
   return jwt.sign({ id: userId }, env.JWT_SECRET, { expiresIn });
@@ -13,15 +65,15 @@ function signToken(userId, expiresIn) {
 function setAuthCookie(res, token, rememberMe = false) {
   const isProd = env.NODE_ENV === 'production';
 
-const options = {
-  httpOnly: true,
-  sameSite: isProd ? 'none' : 'lax',
-  secure: isProd,
-  path: '/',
-  maxAge: rememberMe
-      ? 30 * 24 * 60 * 60 * 1000
-      : 24 * 60 * 60 * 1000
-};
+  const options = {
+    httpOnly: true,
+    sameSite: isProd ? 'none' : 'lax',
+    secure: isProd,
+    path: '/',
+    maxAge: rememberMe
+        ? 30 * 24 * 60 * 60 * 1000
+        : 24 * 60 * 60 * 1000
+  };
 
   res.cookie(env.COOKIE_NAME, token, options);
 }
@@ -44,6 +96,7 @@ function sanitizeUser(user) {
       linkedin: user.socialLinks?.linkedin || '',
       x: user.socialLinks?.x || '',
     },
+    isEmailVerified: Boolean(user.isEmailVerified),
     createdAt: user.createdAt,
   };
 }
@@ -185,18 +238,236 @@ export async function register(req, res, next) {
       phone: typeof phone === 'string' ? phone.trim() : '',
       gender: validateGender(gender),
       birthDate: parseBirthDate(birthDate),
+      isEmailVerified: false,
     });
 
-    const token = signToken(user._id, '7d');
-    setAuthCookie(res, token, true);
+    const delivery = await assignAndSendVerificationOtp(user);
 
     res.status(201).json({
       success: true,
-      message: 'Account created successfully.',
-      user: sanitizeUser(user),
+      requiresVerification: true,
+      email: user.email,
+      message: 'Account created! Enter the 6-digit OTP sent to your email to verify.',
+      ...(delivery.devOtp ? { devOtp: delivery.devOtp } : {}),
     });
   } catch (error) {
     next(error);
+  }
+}
+
+export async function verifyEmail(req, res, next) {
+  try {
+    const { email, otp, rememberMe = true } = req.body;
+
+    if (!email || !otp) {
+      throw new AppError(
+        'Email address and 6-digit OTP are required.',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
+    const cleanedOtp = String(otp).trim();
+    if (!/^\d{6}$/.test(cleanedOtp)) {
+      throw new AppError('Please enter a valid 6-digit OTP.', 400, 'INVALID_OTP');
+    }
+
+    const user = await User.findOne({ email: email.trim().toLowerCase() }).select(
+      '+emailVerificationOtp +emailVerificationOtpExpires +emailVerificationOtpAttempts'
+    );
+
+    if (!user) {
+      throw new AppError('No account found with this email address.', 404, 'USER_NOT_FOUND');
+    }
+
+    if (user.isEmailVerified) {
+      const token = signToken(user._id, rememberMe ? '30d' : '1d');
+      setAuthCookie(res, token, Boolean(rememberMe));
+      return res.json({
+        success: true,
+        message: 'Email is already verified.',
+        user: sanitizeUser(user),
+      });
+    }
+
+    if (
+      !user.emailVerificationOtp ||
+      !user.emailVerificationOtpExpires ||
+      user.emailVerificationOtpExpires < new Date()
+    ) {
+      throw new AppError(
+        'Verification OTP has expired. Please request a new code.',
+        400,
+        'OTP_EXPIRED'
+      );
+    }
+
+    if ((user.emailVerificationOtpAttempts || 0) >= MAX_OTP_ATTEMPTS) {
+      throw new AppError(
+        'Too many invalid OTP attempts. Please request a new code.',
+        429,
+        'OTP_MAX_ATTEMPTS'
+      );
+    }
+
+    if (!isOtpHashMatch(cleanedOtp, user.emailVerificationOtp)) {
+      user.emailVerificationOtpAttempts = (user.emailVerificationOtpAttempts || 0) + 1;
+      await user.save();
+      throw new AppError('Invalid verification OTP.', 400, 'INVALID_OTP');
+    }
+
+    user.isEmailVerified = true;
+    user.emailVerificationOtp = '';
+    user.emailVerificationOtpExpires = null;
+    user.emailVerificationOtpAttempts = 0;
+    await user.save();
+
+    const token = signToken(user._id, rememberMe ? '30d' : '1d');
+    setAuthCookie(res, token, Boolean(rememberMe));
+
+    return res.json({
+      success: true,
+      message: 'Email verified successfully.',
+      user: sanitizeUser(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function resendVerificationOtp(req, res, next) {
+  try {
+    const { email } = req.body;
+    if (!email || !email.trim()) {
+      throw new AppError('Email address is required.', 400, 'VALIDATION_ERROR');
+    }
+
+    const user = await User.findOne({ email: email.trim().toLowerCase() });
+    if (!user) {
+      throw new AppError('No account found with this email address.', 404, 'USER_NOT_FOUND');
+    }
+
+    if (user.isEmailVerified) {
+      return res.json({
+        success: true,
+        alreadyVerified: true,
+        message: 'Email is already verified. You can sign in.',
+      });
+    }
+
+    const delivery = await assignAndSendVerificationOtp(user);
+
+    return res.json({
+      success: true,
+      message: 'A new 6-digit verification OTP has been sent to your email.',
+      ...(delivery.devOtp ? { devOtp: delivery.devOtp } : {}),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function forgotPassword(req, res, next) {
+  try {
+    const { email } = req.body;
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      throw new AppError('Please enter a valid email address.', 400, 'VALIDATION_ERROR');
+    }
+
+    const user = await User.findOne({ email: email.trim().toLowerCase() });
+    if (!user) {
+      throw new AppError('No account found with this email address.', 404, 'USER_NOT_FOUND');
+    }
+
+    const delivery = await assignAndSendResetOtp(user);
+
+    return res.json({
+      success: true,
+      email: user.email,
+      message: 'Password reset OTP sent to your email.',
+      ...(delivery.devOtp ? { devOtp: delivery.devOtp } : {}),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function resetPassword(req, res, next) {
+  try {
+    const { email, otp, newPassword, confirmPassword } = req.body;
+
+    if (!email || !otp || !newPassword) {
+      throw new AppError(
+        'Email, 6-digit OTP, and new password are required.',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
+    const cleanedOtp = String(otp).trim();
+    if (!/^\d{6}$/.test(cleanedOtp)) {
+      throw new AppError('Please enter a valid 6-digit OTP.', 400, 'INVALID_OTP');
+    }
+
+    if (newPassword.length < 6) {
+      throw new AppError(
+        'New password must be at least 6 characters long.',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
+    if (confirmPassword !== undefined && newPassword !== confirmPassword) {
+      throw new AppError('Passwords do not match.', 400, 'VALIDATION_ERROR');
+    }
+
+    const user = await User.findOne({ email: email.trim().toLowerCase() }).select(
+      '+password +resetPasswordOtp +resetPasswordOtpExpires +resetPasswordOtpAttempts'
+    );
+
+    if (!user) {
+      throw new AppError('No account found with this email address.', 404, 'USER_NOT_FOUND');
+    }
+
+    if (
+      !user.resetPasswordOtp ||
+      !user.resetPasswordOtpExpires ||
+      user.resetPasswordOtpExpires < new Date()
+    ) {
+      throw new AppError(
+        'Reset OTP has expired. Please request a new code.',
+        400,
+        'OTP_EXPIRED'
+      );
+    }
+
+    if ((user.resetPasswordOtpAttempts || 0) >= MAX_OTP_ATTEMPTS) {
+      throw new AppError(
+        'Too many invalid OTP attempts. Please request a new reset code.',
+        429,
+        'OTP_MAX_ATTEMPTS'
+      );
+    }
+
+    if (!isOtpHashMatch(cleanedOtp, user.resetPasswordOtp)) {
+      user.resetPasswordOtpAttempts = (user.resetPasswordOtpAttempts || 0) + 1;
+      await user.save();
+      throw new AppError('Invalid reset OTP.', 400, 'INVALID_OTP');
+    }
+
+    user.password = newPassword;
+    user.isEmailVerified = true;
+    user.resetPasswordOtp = '';
+    user.resetPasswordOtpExpires = null;
+    user.resetPasswordOtpAttempts = 0;
+    await user.save();
+
+    return res.json({
+      success: true,
+      message: 'Password reset successfully. You can now sign in.',
+    });
+  } catch (error) {
+    return next(error);
   }
 }
 
@@ -222,6 +493,17 @@ export async function login(req, res, next) {
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
       throw new AppError('Invalid email or password.', 401, 'INVALID_CREDENTIALS');
+    }
+
+    if (!user.isEmailVerified) {
+      const delivery = await assignAndSendVerificationOtp(user);
+      return res.status(403).json({
+        success: false,
+        code: 'EMAIL_NOT_VERIFIED',
+        email: user.email,
+        message: 'Please verify your email address with the 6-digit OTP sent to your inbox.',
+        ...(delivery.devOtp ? { devOtp: delivery.devOtp } : {}),
+      });
     }
 
     const token = signToken(user._id, rememberMe ? '30d' : '1d');

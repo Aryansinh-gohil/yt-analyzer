@@ -6,6 +6,26 @@ export const authService = {
     return data;
   },
 
+  async verifyEmail(payload) {
+    const { data } = await api.post('/auth/verify-email', payload);
+    return data;
+  },
+
+  async resendVerificationOtp(payload) {
+    const { data } = await api.post('/auth/resend-verification-otp', payload);
+    return data;
+  },
+
+  async forgotPassword(payload) {
+    const { data } = await api.post('/auth/forgot-password', payload);
+    return data;
+  },
+
+  async resetPassword(payload) {
+    const { data } = await api.post('/auth/reset-password', payload);
+    return data;
+  },
+
   async login(payload) {
     const { data } = await api.post('/auth/login', payload);
     return data;

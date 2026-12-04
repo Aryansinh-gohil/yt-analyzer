@@ -33,8 +33,19 @@ export function AuthProvider({ children }) {
 
   const register = async (payload) => {
     const data = await authService.register(payload);
-    setUser(data.user);
-    await refreshUser();
+    if (data.user) {
+      setUser(data.user);
+      await refreshUser();
+    }
+    return data;
+  };
+
+  const verifyEmail = async (payload) => {
+    const data = await authService.verifyEmail(payload);
+    if (data.user) {
+      setUser(data.user);
+      await refreshUser();
+    }
     return data;
   };
 
@@ -60,6 +71,7 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(user),
         login,
         register,
+        verifyEmail,
         logout,
         refreshUser,
         updateUserLocal,
