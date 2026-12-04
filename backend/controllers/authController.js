@@ -12,18 +12,16 @@ function signToken(userId, expiresIn) {
 
 function setAuthCookie(res, token, rememberMe = false) {
   const isProd = env.NODE_ENV === 'production';
-  const options = {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: isProd,
-    path: '/',
-  };
 
-  if (rememberMe) {
-    options.maxAge = 30 * 24 * 60 * 60 * 1000; // 30 days
-  } else {
-    options.maxAge = 24 * 60 * 60 * 1000; // 1 day
-  }
+const options = {
+  httpOnly: true,
+  sameSite: isProd ? 'none' : 'lax',
+  secure: isProd,
+  path: '/',
+  maxAge: rememberMe
+      ? 30 * 24 * 60 * 60 * 1000
+      : 24 * 60 * 60 * 1000
+};
 
   res.cookie(env.COOKIE_NAME, token, options);
 }
