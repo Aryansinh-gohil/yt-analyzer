@@ -1,69 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import {
-  User,
-  LogOut,
-  ChevronDown,
-  Menu,
-} from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { LogOut, Menu } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import SearchBar from './SearchBar';
 import YLogo from './YLogo';
 
 export default function Navbar({ onToggleSidebar }) {
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
-  const location = useLocation();
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const dropdownRef = useRef(null);
-
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   const handleLogout = async () => {
-    setDropdownOpen(false);
     await logout();
     showToast('Logged out successfully.', 'info');
-    navigate('/login');
+    navigate('/login', { replace: true });
   };
-
-  const isSearchFocused =
-    location.pathname === '/dashboard' &&
-    new URLSearchParams(location.search).get('focus') === 'search';
-
-  const topTabs = [
-    {
-      to: '/dashboard',
-      label: 'Dashboard',
-      active: location.pathname === '/dashboard' && !isSearchFocused,
-    },
-    {
-      to: '/dashboard?focus=search',
-      label: 'Search Playlist',
-      active: isSearchFocused,
-    },
-    {
-      to: '/history',
-      label: 'History',
-      active:
-        location.pathname === '/history' ||
-        location.pathname.startsWith('/analysis/'),
-    },
-  ];
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#2F3336] bg-black/85 backdrop-blur-md">
       <div className="h-14 px-3 sm:px-5 max-w-[1360px] mx-auto flex items-center justify-between gap-3">
-        {/* Left: Mobile menu + X-style Y emblem + X-style underline nav tabs */}
         <div className="flex items-center gap-2 sm:gap-3 h-full shrink-0">
           <button
             type="button"
@@ -85,7 +40,6 @@ export default function Navbar({ onToggleSidebar }) {
           </Link>
         </div>
 
-        {/* Right: X-style Pill Search + Profile Menu + Logout */}
         <div className="flex items-center gap-2.5 flex-1 justify-end max-w-lg">
           <SearchBar className="hidden sm:block flex-1 max-w-xs" />
         </div>

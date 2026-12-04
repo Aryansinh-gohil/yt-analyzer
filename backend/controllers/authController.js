@@ -62,20 +62,27 @@ function signToken(userId, expiresIn) {
   return jwt.sign({ id: userId }, env.JWT_SECRET, { expiresIn });
 }
 
-function setAuthCookie(res, token, rememberMe = false) {
+function getCookieOptions(extra = {}) {
   const isProd = env.NODE_ENV === 'production';
-
-  const options = {
+  return {
     httpOnly: true,
     sameSite: isProd ? 'none' : 'lax',
     secure: isProd,
     path: '/',
-    maxAge: rememberMe
-        ? 30 * 24 * 60 * 60 * 1000
-        : 24 * 60 * 60 * 1000
+    ...extra,
   };
+}
 
-  res.cookie(env.COOKIE_NAME, token, options);
+function setAuthCookie(res, token, rememberMe = false) {
+  res.cookie(
+    env.COOKIE_NAME,
+    token,
+    getCookieOptions({
+      maxAge: rememberMe
+        ? 30 * 24 * 60 * 60 * 1000
+        : 24 * 60 * 60 * 1000,
+    })
+  );
 }
 
 function sanitizeUser(user) {
@@ -520,12 +527,7 @@ export async function login(req, res, next) {
 }
 
 export async function logout(_req, res) {
-  res.clearCookie(env.COOKIE_NAME, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: env.NODE_ENV === 'production',
-    path: '/',
-  });
+  res.clearCookie(env.COOKIE_NAME, getCookieOptions());
 
   res.json({
     success: true,

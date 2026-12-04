@@ -17,12 +17,15 @@ import { useToast } from '../context/ToastContext';
 import YLogo from './YLogo';
 import UserAvatar from './UserAvatar';
 
-export default function Sidebar({ open, onClose }) {
-  const { user, stats, logout } = useAuth();
-  const { showToast } = useToast();
-  const navigate = useNavigate();
-  const location = useLocation();
-
+function SidebarRail({
+  compactTablet,
+  navItems,
+  user,
+  stats,
+  onClose,
+  onLogout,
+  loggingOut,
+}) {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef(null);
 
@@ -36,49 +39,12 @@ export default function Sidebar({ open, onClose }) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleLogout = async () => {
+  const handleLogoutClick = async () => {
     setAccountMenuOpen(false);
-    onClose?.();
-    await logout();
-    showToast('Logged out successfully.', 'info');
-    navigate('/login');
+    await onLogout();
   };
 
-  const isSearchFocused =
-    location.pathname === '/dashboard' &&
-    new URLSearchParams(location.search).get('focus') === 'search';
-
-  const navItems = [
-    {
-      to: '/dashboard',
-      label: 'Dashboard',
-      icon: Home,
-      isActiveCheck: () =>
-        location.pathname === '/dashboard' && !isSearchFocused,
-    },
-    {
-      to: '/dashboard?focus=search',
-      label: 'Search Playlist',
-      icon: Search,
-      isActiveCheck: () => isSearchFocused,
-    },
-    {
-      to: '/history',
-      label: 'History',
-      icon: History,
-      isActiveCheck: () =>
-        location.pathname === '/history' ||
-        location.pathname.startsWith('/analysis/'),
-    },
-    {
-      to: '/profile',
-      label: 'Profile',
-      icon: User,
-      isActiveCheck: () => location.pathname === '/profile',
-    },
-  ];
-
-  const renderRailContent = (compactTablet = false) => (
+  return (
     <div className="flex flex-col h-full justify-between py-3 px-2 lg:px-3">
       <div className="space-y-2">
         {/* Mobile Drawer Header */}
@@ -170,9 +136,7 @@ export default function Sidebar({ open, onClose }) {
 
         {/* Minimal Study Snapshot Strip */}
         <div
-          className={`pt-3 ${
-            compactTablet ? 'md:hidden lg:block' : ''
-          }`}
+          className={`pt-3 ${compactTablet ? 'md:hidden lg:block' : ''}`}
         >
           <div className="rounded-xl border border-[#2F3336] bg-[#16181C]/70 px-3.5 py-2.5 flex items-center justify-between gap-2 text-[13px]">
             <span className="inline-flex items-center gap-1.5 text-[#71767B]">
@@ -221,11 +185,12 @@ export default function Sidebar({ open, onClose }) {
 
             <button
               type="button"
-              onClick={handleLogout}
-              className="w-full flex items-center gap-2.5 px-4 py-2.5 text-[14px] font-semibold text-[#F4212E] hover:bg-[#181818] transition-colors text-left"
+              disabled={loggingOut}
+              onClick={handleLogoutClick}
+              className="w-full flex items-center gap-2.5 px-4 py-2.5 text-[14px] font-semibold text-[#F4212E] hover:bg-[#181818] transition-colors text-left disabled:opacity-50"
             >
               <LogOut className="w-4 h-4" />
-              Log out {user?.name?.split(' ')[0] || ''}
+              {loggingOut ? 'Logging out...' : `Log out ${user?.name?.split(' ')[0] || ''}`}
             </button>
           </div>
         )}
@@ -268,13 +233,76 @@ export default function Sidebar({ open, onClose }) {
       </div>
     </div>
   );
+}
+
+export default function Sidebar({ open, onClose }) {
+  const { user, stats, logout } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await logout();
+      onClose?.();
+      showToast('Logged out successfully.', 'info');
+      navigate('/login', { replace: true });
+    } finally {
+      setLoggingOut(false);
+    }
+  };
+
+  const isSearchFocused =
+    location.pathname === '/dashboard' &&
+    new URLSearchParams(location.search).get('focus') === 'search';
+
+  const navItems = [
+    {
+      to: '/dashboard',
+      label: 'Dashboard',
+      icon: Home,
+      isActiveCheck: () =>
+        location.pathname === '/dashboard' && !isSearchFocused,
+    },
+    {
+      to: '/dashboard?focus=search',
+      label: 'Search Playlist',
+      icon: Search,
+      isActiveCheck: () => isSearchFocused,
+    },
+    {
+      to: '/history',
+      label: 'History',
+      icon: History,
+      isActiveCheck: () =>
+        location.pathname === '/history' ||
+        location.pathname.startsWith('/analysis/'),
+    },
+    {
+      to: '/profile',
+      label: 'Profile',
+      icon: User,
+      isActiveCheck: () => location.pathname === '/profile',
+    },
+  ];
 
   return (
     <>
       {/* Tablet compact rail + Desktop X-style left rail */}
       <aside className="hidden md:block md:w-[76px] lg:w-[256px] shrink-0 border-r border-[#2F3336] bg-black">
         <div className="sticky top-14 h-[calc(100vh-3.5rem)]">
-          {renderRailContent(true)}
+          <SidebarRail
+            compactTablet
+            navItems={navItems}
+            user={user}
+            stats={stats}
+            onClose={onClose}
+            onLogout={handleLogout}
+            loggingOut={loggingOut}
+          />
         </div>
       </aside>
 
@@ -286,7 +314,15 @@ export default function Sidebar({ open, onClose }) {
             onClick={onClose}
           />
           <aside className="relative w-72 max-w-[82vw] bg-black border-r border-[#2F3336] h-full z-10">
-            {renderRailContent(false)}
+            <SidebarRail
+              compactTablet={false}
+              navItems={navItems}
+              user={user}
+              stats={stats}
+              onClose={onClose}
+              onLogout={handleLogout}
+              loggingOut={loggingOut}
+            />
           </aside>
         </div>
       )}
