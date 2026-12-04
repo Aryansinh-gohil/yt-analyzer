@@ -23,6 +23,7 @@ import { formatDuration } from '../utils/durationCalculator';
 import PlaylistResultsView from '../components/PlaylistResultsView';
 import SearchBar from '../components/SearchBar';
 import UserAvatar from '../components/UserAvatar';
+import VerifiedBadge from '../components/VerifiedBadge';
 
 export default function Dashboard() {
   const { user, stats, refreshUser } = useAuth();
@@ -308,6 +309,9 @@ export default function Dashboard() {
                         <span className="font-bold text-[#E7E9EA] truncate">
                           {user?.name}
                         </span>
+                        {user?.isEmailVerified && (
+                          <VerifiedBadge className="w-3.5 h-3.5" />
+                        )}
                         <span>·</span>
                         <span className="shrink-0">
                           {new Date(item.analyzedAt).toLocaleDateString()}

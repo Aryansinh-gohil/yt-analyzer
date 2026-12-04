@@ -25,6 +25,7 @@ import { authService } from '../services/authService';
 import { playlistService } from '../services/playlistService';
 import { formatDuration } from '../utils/durationCalculator';
 import UserAvatar from '../components/UserAvatar';
+import VerifiedBadge from '../components/VerifiedBadge';
 
 const GENDER_OPTIONS = [
   { value: '', label: 'Select gender' },
@@ -344,6 +345,9 @@ export default function Profile() {
                     <span className="font-bold text-[#E7E9EA] truncate">
                       {user?.name}
                     </span>
+                    {user?.isEmailVerified && (
+                      <VerifiedBadge className="w-3.5 h-3.5" />
+                    )}
                     <span>·</span>
                     <span className="shrink-0">
                       {new Date(item.analyzedAt).toLocaleDateString()}
@@ -433,8 +437,11 @@ export default function Profile() {
           <ArrowLeft className="w-4 h-4" />
         </button>
         <div className="min-w-0">
-          <h1 className="text-[19px] leading-tight font-bold text-[#E7E9EA] truncate">
-            {user?.name || 'Profile'}
+          <h1 className="text-[19px] leading-tight font-bold text-[#E7E9EA] flex items-center gap-1.5 min-w-0">
+            <span className="truncate">{user?.name || 'Profile'}</span>
+            {user?.isEmailVerified && (
+              <VerifiedBadge className="w-[18px] h-[18px]" />
+            )}
           </h1>
           <p className="text-[13px] text-[#71767B] tabular-nums">
             {stats?.totalAnalyses ?? 0}{' '}
@@ -491,8 +498,11 @@ export default function Profile() {
 
         {/* Name, Email, Phone, Bio & Joined Metadata */}
         <div className="mt-3">
-          <h2 className="text-[20px] leading-tight font-bold text-[#E7E9EA]">
-            {user?.name}
+          <h2 className="text-[20px] leading-tight font-bold text-[#E7E9EA] flex items-center gap-1.5">
+            <span>{user?.name}</span>
+            {user?.isEmailVerified && (
+              <VerifiedBadge className="w-[19px] h-[19px]" />
+            )}
           </h2>
           <p className="text-[14px] text-[#71767B] mt-0.5">{user?.email}</p>
 

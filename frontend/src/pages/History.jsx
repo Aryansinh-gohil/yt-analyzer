@@ -21,6 +21,7 @@ import { useToast } from '../context/ToastContext';
 import { useDebounce } from '../hooks/useDebounce';
 import { formatDuration } from '../utils/durationCalculator';
 import ConfirmModal from '../components/ConfirmModal';
+import VerifiedBadge from '../components/VerifiedBadge';
 
 export default function History() {
   const { user, refreshUser } = useAuth();
@@ -288,6 +289,9 @@ export default function History() {
                         <span className="font-bold text-[#E7E9EA] truncate">
                           {user?.name || 'Saved Playlist'}
                         </span>
+                        {user?.isEmailVerified && (
+                          <VerifiedBadge className="w-3.5 h-3.5" />
+                        )}
                         <span>·</span>
                         <span className="shrink-0">{shortDate}</span>
                       </div>

@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import YLogo from './YLogo';
 import UserAvatar from './UserAvatar';
+import VerifiedBadge from './VerifiedBadge';
 
 function SidebarRail({
   compactTablet,
@@ -163,8 +164,11 @@ function SidebarRail({
         {accountMenuOpen && (
           <div className="absolute bottom-full left-0 mb-2 w-60 rounded-2xl border border-[#2F3336] bg-black py-2 z-50 shadow-[0_0_15px_rgba(255,255,255,0.12)]">
             <div className="px-4 py-2 border-b border-[#2F3336]">
-              <p className="text-[14px] font-bold text-[#E7E9EA] truncate">
-                {user?.name}
+              <p className="text-[14px] font-bold text-[#E7E9EA] flex items-center gap-1 min-w-0">
+                <span className="truncate">{user?.name}</span>
+                {user?.isEmailVerified && (
+                  <VerifiedBadge className="w-3.5 h-3.5" />
+                )}
               </p>
               <p className="text-[12px] text-[#71767B] truncate">
                 {user?.email}
@@ -215,8 +219,11 @@ function SidebarRail({
                 compactTablet ? 'md:hidden lg:block' : ''
               }`}
             >
-              <p className="text-[14px] font-bold text-[#E7E9EA] truncate">
-                {user?.name}
+              <p className="text-[14px] font-bold text-[#E7E9EA] flex items-center gap-1 min-w-0">
+                <span className="truncate">{user?.name}</span>
+                {user?.isEmailVerified && (
+                  <VerifiedBadge className="w-3.5 h-3.5" />
+                )}
               </p>
               <p className="text-[13px] text-[#71767B] truncate">
                 {user?.email}
