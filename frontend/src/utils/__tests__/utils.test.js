@@ -11,6 +11,7 @@ import {
   getSpeedBreakdown,
 } from '../durationCalculator.js';
 import { parseYouTubeDuration } from '../youtubeDurationParser.js';
+import { resolveApiBaseUrl } from '../../config/env.js';
 
 test('validateYouTubePlaylistUrl validates playlist URLs properly', () => {
   assert.equal(
@@ -81,4 +82,13 @@ test('computePlaylistProgressMetrics computes watched, remaining, and speed brea
   assert.equal(parseVideoNumbering('General Study Tips').chapterNumber, -1);
   assert.equal(metrics.chapterMetrics[0].averageVideoDuration, 1050);
   assert.equal(Number(metrics.chapterMetrics[0].playlistSharePercent.toFixed(2)), 58.33);
+});
+
+test('resolveApiBaseUrl normalizes VITE_API_BASE_URL properly', () => {
+  assert.equal(resolveApiBaseUrl('http://localhost:5000/api'), 'http://localhost:5000/api');
+  assert.equal(resolveApiBaseUrl('http://localhost:5000/api/'), 'http://localhost:5000/api');
+  assert.equal(resolveApiBaseUrl('http://localhost:5000'), 'http://localhost:5000/api');
+  assert.equal(resolveApiBaseUrl('https://api.example.com/'), 'https://api.example.com/api');
+  assert.equal(resolveApiBaseUrl('/api'), '/api');
+  assert.equal(resolveApiBaseUrl(''), '/api');
 });
