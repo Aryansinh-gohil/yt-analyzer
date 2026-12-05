@@ -110,7 +110,7 @@ export default function Register() {
         otp: otp.trim(),
         rememberMe: true,
       });
-      showToast('Email verified! Welcome to TempoStudy.', 'success');
+      showToast('Email verified! Welcome to Y.', 'success');
       navigate('/dashboard', { replace: true });
     } catch (err) {
       setError(err.message || 'Invalid or expired verification OTP.');
@@ -143,9 +143,6 @@ export default function Register() {
           <div className="w-10 h-10 rounded-full flex items-center justify-center text-[#E7E9EA]">
             <YLogo className="w-7 h-7" />
           </div>
-          <span className="text-[20px] font-bold tracking-tight text-[#E7E9EA]">
-            TempoStudy
-          </span>
         </div>
 
         <div className="rounded-xl border border-[#2F3336] bg-[#16181C] p-6">

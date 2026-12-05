@@ -104,7 +104,7 @@ export default function Login() {
         otp: otp.trim(),
         rememberMe: form.rememberMe,
       });
-      showToast('Email verified! Welcome to TempoStudy.', 'success');
+      showToast('Email verified! Welcome to Y.', 'success');
       navigate(redirectTo, { replace: true });
     } catch (err) {
       setError(err.message || 'Invalid or expired verification OTP.');
@@ -220,16 +220,13 @@ export default function Login() {
           <div className="w-10 h-10 rounded-full flex items-center justify-center text-[#E7E9EA]">
             <YLogo className="w-7 h-7" />
           </div>
-          <span className="text-[20px] font-bold tracking-tight text-[#E7E9EA]">
-            TempoStudy
-          </span>
         </div>
 
         <div className="rounded-xl border border-[#2F3336] bg-[#16181C] p-6">
           {mode === 'login' && (
             <>
               <div className="mb-5">
-                <h1 className="text-x-main text-[#E7E9EA]">Sign in to TempoStudy</h1>
+                <h1 className="text-x-main text-[#E7E9EA]">Sign in to Y</h1>
                 <p className="text-[13px] text-[#71767B] mt-1">
                   Plan YouTube playlists by chapter, speed, and watch progress.
                 </p>
